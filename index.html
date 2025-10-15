@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HTML → index.html Converter</title>
+  <style>
+    :root { --bg:#f5f7fb; --card:#ffffff; --muted:#6b7280; --accent:#2563eb; }
+    body { font-family: Inter, system-ui, Arial, sans-serif; background:var(--bg); margin:0; padding:28px; color:#111; }
+    .wrap { max-width:980px; margin:0 auto; }
+    .card { background:var(--card); border-radius:12px; padding:18px; box-shadow:0 6px 18px rgba(17,24,39,0.06); }
+    header { display:flex; gap:12px; align-items:center; margin-bottom:12px; }
+    header h1 { font-size:18px; margin:0; }
+    header p { margin:0; color:var(--muted); font-size:13px; }
+    textarea { width:100%; min-height:300px; padding:12px; border-radius:8px; border:1px solid #e6e9ef; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px; resize:vertical; box-sizing:border-box; }
+    .controls { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center; }
+    input[type="text"] { padding:10px 12px; border-radius:8px; border:1px solid #e6e9ef; width:240px; }
+    button { background:var(--accent); color:white; padding:10px 14px; border-radius:8px; border:none; cursor:pointer; font-weight:600; }
+    button.secondary { background:#10b981; }
+    button.ghost { background:transparent; color:var(--accent); border:1px solid #dbeafe; }
+    .actions { margin-left:auto; display:flex; gap:8px; }
+    .note { color:var(--muted); font-size:13px; margin-top:8px; }
+    .result { margin-top:14px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    a.download-link { display:inline-block; padding:8px 12px; background:#111827; color:#fff; border-radius:8px; text-decoration:none; }
+    .preview { margin-top:14px; border:1px solid #e6e9ef; border-radius:8px; overflow:hidden; height:320px; }
+    .preview iframe { width:100%; height:100%; border:0; display:block; }
+    .small { font-size:13px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <header>
+        <div>
+          <h1>HTML → index.html Converter (Browser)</h1>
+          <p class="small">कोई भी HTML / HTML+CSS+JS कोड पेस्ट करें और तुरंत `index.html` बना कर डाउनलोड करें।</p>
+        </div>
+      </header>
+
+      <label class="small" for="filename">Filename (चाहो तो बदलो):</label>
+      <input id="filename" type="text" value="index.html" />
+
+      <div style="height:8px"></div>
+
+      <label class="small" for="code">Paste your code here:</label>
+      <textarea id="code" placeholder="Paste HTML, or full HTML+CSS+JS here..."></textarea>
+
+      <div class="controls">
+        <button id="convertBtn">Convert & Download</button>
+        <button id="previewBtn" class="ghost">Toggle Preview</button>
+        <button id="copyBtn" class="secondary">Copy to Clipboard</button>
+
+        <div class="actions">
+          <button id="downloadSameBtn" class="ghost">Download Current File</button>
+        </div>
+      </div>
+
+      <div class="note">
+        <strong>Tip:</strong> अगर आपने पूरा HTML नहीं डाला है तो wrapper `<html>…</html>` डालें — वरना browser सिर्फ जो है वही रखेगा.
+      </div>
+
+      <div class="result" id="resultArea" style="display:none">
+        <a id="downloadLink" class="download-link" download>Download</a>
+        <span class="small" id="filesize">—</span>
+      </div>
+
+      <div id="previewContainer" class="preview" style="display:none">
+        <iframe id="previewFrame" sandbox="allow-scripts allow-same-origin"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const codeEl = document.getElementById('code');
+    const convertBtn = document.getElementById('convertBtn');
+    const downloadLink = document.getElementById('downloadLink');
+    const resultArea = document.getElementById('resultArea');
+    const filenameEl = document.getElementById('filename');
+    const previewBtn = document.getElementById('previewBtn');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewFrame = document.getElementById('previewFrame');
+    const copyBtn = document.getElementById('copyBtn');
+    const downloadSameBtn = document.getElementById('downloadSameBtn');
+    const filesizeEl = document.getElementById('filesize');
+
+    let currentBlob = null;
+    let currentUrl = null;
+
+    function makeBlobAndLink(code, filename) {
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+      if (!filename.toLowerCase().endsWith('.html')) filename += '.html';
+      const blob = new Blob([code], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      currentBlob = blob;
+      currentUrl = url;
+      downloadLink.href = url;
+      downloadLink.download = filename;
+      downloadLink.textContent = 'Download ' + filename;
+      filesizeEl.textContent = 'Size: ' + formatBytes(blob.size);
+      resultArea.style.display = 'flex';
+      downloadSameBtn.onclick = () => downloadLink.click();
+      previewFrame.src = url;
+    }
+
+    function formatBytes(bytes, decimals = 2) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const dm = decimals < 0 ? 0 : decimals;
+      const sizes = ['B','KB','MB','GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+
+    convertBtn.addEventListener('click', () => {
+      const code = codeEl.value || '';
+      if (!code.trim()) {
+        alert('कृपया कुछ HTML कोड पेस्ट करें।');
+        return;
+      }
+      let filename = (filenameEl.value || 'index.html').trim();
+      if (!filename) filename = 'index.html';
+      makeBlobAndLink(code, filename);
+      // Auto-download safely with small timeout
+      setTimeout(() => downloadLink.click(), 100);
+    });
+
+    previewBtn.addEventListener('click', () => {
+      if (!currentUrl && codeEl.value.trim()) {
+        const tempBlob = new Blob([codeEl.value], { type: 'text/html;charset=utf-8' });
+        const tempUrl = URL.createObjectURL(tempBlob);
+        previewFrame.src = tempUrl;
+        previewContainer.style.display = previewContainer.style.display === 'none' ? 'block' : 'none';
+        previewFrame.onload = () => { URL.revokeObjectURL(tempUrl); previewFrame.onload = null; };
+        return;
+      }
+      previewContainer.style.display = previewContainer.style.display === 'none' ? 'block' : 'none';
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(codeEl.value || '');
+        copyBtn.textContent = 'Copied!';
+        setTimeout(()=> copyBtn.textContent = 'Copy to Clipboard', 1300);
+      } catch (err) {
+        alert('Clipboard copy failed — browser may block it. आप मैन्युअली कॉपी कर लें।');
+      }
+    });
+
+    filenameEl.addEventListener('input', () => {
+      if (downloadLink && currentBlob) {
+        let fn = filenameEl.value.trim() || 'index.html';
+        if (!fn.toLowerCase().endsWith('.html')) fn += '.html';
+        downloadLink.download = fn;
+        downloadLink.textContent = 'Download ' + fn;
+      }
+    });
+
+    window.addEventListener('dragover', e => e.preventDefault());
+    window.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      if (!f.name.toLowerCase().endsWith('.html') && !f.type.includes('text')) {
+        if (!confirm('ऐसा लग रहा है यह HTML फ़ाइल नहीं है। फिर भी खोलना है?')) return;
+      }
+      const text = await f.text();
+      codeEl.value = text;
+      filenameEl.value = f.name;
+      alert('फ़ाइल लोड हो गयी — अब Convert & Download दबाएँ।');
+    });
+
+    codeEl.addEventListener('dblclick', () => {
+      if (codeEl.value.trim()) return;
+      codeEl.value = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>My Page</title>
+  <style>body{font-family:sans-serif;padding:2rem}</style>
+</head>
+<body>
+  <h1>Hello from your converted file</h1>
+  <p>Edit and save as index.html using the converter.</p>
+  <script>console.log('loaded')</script>
+</body>
+</html>`;
+    });
+  </script>
+</body>
+</html>
